@@ -324,6 +324,8 @@ class BlockSwapConfig:
     def from_args(cls, args, device: torch.device, supports_backward: bool) -> "BlockSwapConfig":
         """Build from a parsed-args namespace, tolerating scripts whose parser lacks the optional knobs."""
         h2d_only = getattr(args, "block_swap_h2d_only", False)
+        if h2d_only and device.type != "cuda":
+            raise ValueError("--block_swap_h2d_only requires CUDA. Use ordinary --blocks_to_swap on MPS.")
 
         # H2D-only streams frozen weights into a reused GPU ring buffer and loads them with an in-place copy_,
         # which bumps the autograd version of the saved weight view. Gradient checkpointing re-reads the weight

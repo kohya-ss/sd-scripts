@@ -17,7 +17,7 @@ from tqdm import tqdm
 import torch
 import torch.nn as nn
 from torch.types import Number
-from library.device_utils import init_ipex, clean_memory_on_device
+from library.device_utils import init_ipex, clean_memory_on_device, get_device_rng_state, set_device_rng_state
 
 init_ipex()
 
@@ -1545,14 +1545,7 @@ class NetworkTrainer:
 
         def switch_rng_state(seed: int) -> tuple[torch.ByteTensor, Optional[torch.ByteTensor], tuple]:
             cpu_rng_state = torch.get_rng_state()
-            if accelerator.device.type == "cuda":
-                gpu_rng_state = torch.cuda.get_rng_state()
-            elif accelerator.device.type == "xpu":
-                gpu_rng_state = torch.xpu.get_rng_state()
-            elif accelerator.device.type == "mps":
-                gpu_rng_state = torch.cuda.get_rng_state()
-            else:
-                gpu_rng_state = None
+            gpu_rng_state = get_device_rng_state(accelerator.device)
             python_rng_state = random.getstate()
 
             torch.manual_seed(seed)
@@ -1563,13 +1556,7 @@ class NetworkTrainer:
         def restore_rng_state(rng_states: tuple[torch.ByteTensor, Optional[torch.ByteTensor], tuple]):
             cpu_rng_state, gpu_rng_state, python_rng_state = rng_states
             torch.set_rng_state(cpu_rng_state)
-            if gpu_rng_state is not None:
-                if accelerator.device.type == "cuda":
-                    torch.cuda.set_rng_state(gpu_rng_state)
-                elif accelerator.device.type == "xpu":
-                    torch.xpu.set_rng_state(gpu_rng_state)
-                elif accelerator.device.type == "mps":
-                    torch.cuda.set_rng_state(gpu_rng_state)
+            set_device_rng_state(accelerator.device, gpu_rng_state)
             random.setstate(python_rng_state)
 
         for epoch in range(epoch_to_start, num_train_epochs):

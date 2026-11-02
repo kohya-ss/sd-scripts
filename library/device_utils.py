@@ -70,6 +70,27 @@ def synchronize_device(device: Optional[Union[str, torch.device]]):
         torch.mps.synchronize()
 
 
+def get_device_rng_state(device: Union[str, torch.device]):
+    """Save the selected accelerator's RNG state (CPU state is managed separately)."""
+    device = torch.device(device)
+    if device.type in ("cuda", "xpu"):
+        return getattr(torch, device.type).get_rng_state(device)
+    if device.type == "mps":
+        return torch.mps.get_rng_state()
+    return None
+
+
+def set_device_rng_state(device: Union[str, torch.device], state):
+    """Restore RNG state without accessing CUDA on MPS or CPU."""
+    if state is None:
+        return
+    device = torch.device(device)
+    if device.type in ("cuda", "xpu"):
+        getattr(torch, device.type).set_rng_state(state, device)
+    elif device.type == "mps":
+        torch.mps.set_rng_state(state)
+
+
 @functools.lru_cache(maxsize=None)
 def get_preferred_device() -> torch.device:
     r"""

@@ -149,7 +149,8 @@ class RMSNorm(torch.nn.Module):
         return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        with torch.autocast(device_type=x.device.type, dtype=torch.float32):
+        # Normalize explicitly in FP32; FP32 is not a supported MPS autocast dtype.
+        with torch.autocast(device_type=x.device.type, enabled=False):
             output = self._norm(x.float()).type_as(x)
             return output * self.weight
 
@@ -1404,7 +1405,16 @@ class LLMAdapterAttention(nn.Module):
             cos, sin = position_embeddings_context
             key_states = _adapter_apply_rotary_pos_emb(key_states, cos, sin)
 
+        # PyTorch 2.6 MPS SDPA produces NaNs for fully masked rows (e.g.
+        # Qwen3's empty negative prompt). CPU SDPA returns zero for these rows.
+        # Give them a valid mask during attention, then restore the zero result.
+        valid_rows = None
+        if query_states.device.type == "mps" and mask is not None and mask.dtype == torch.bool:
+            valid_rows = mask.any(dim=-1, keepdim=True)
+            mask = mask | ~valid_rows
         attn_output = F.scaled_dot_product_attention(query_states, key_states, value_states, attn_mask=mask)
+        if valid_rows is not None:
+            attn_output = attn_output.masked_fill(~valid_rows, 0.0)
 
         attn_output = attn_output.transpose(1, 2).reshape(*input_shape, -1).contiguous()
         attn_output = self.o_proj(attn_output)
