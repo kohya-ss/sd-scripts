@@ -443,10 +443,9 @@ class MossImageNetworkTrainer(train_network.NetworkTrainer):
             caption_dropout_rates = text_encoder_outputs_list[-1]
             # [prompt_embeds, attn_mask, uncond_embeds, uncond_mask] -> [prompt_embeds, attn_mask]
             text_encoder_outputs_list = moss_text_encoding_strategy.drop_cached_text_encoder_outputs(
-                *text_encoder_outputs_list[:-1], caption_dropout_rates=caption_dropout_rates
+                *text_encoder_outputs_list[:-1], caption_dropout_rates=caption_dropout_rates if is_train else None
             )
-            # Add the caption dropout rates back to the list for validation dataset (which is re-used batch items)
-            batch["text_encoder_outputs_list"] = text_encoder_outputs_list + [caption_dropout_rates]
+            batch = {**batch, "text_encoder_outputs_list": text_encoder_outputs_list + [caption_dropout_rates]}
 
         return super().process_batch(
             batch,
