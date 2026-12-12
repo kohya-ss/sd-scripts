@@ -2,6 +2,8 @@
 
 This document explains how to train LoRA (Low-Rank Adaptation) models for Anima using `anima_train_network.py` in the `sd-scripts` repository.
 
+For macOS setup and a conservative MPS training command, see [Apple Silicon training](anima_apple_silicon.md).
+
 <details>
 <summary>日本語</summary>
 

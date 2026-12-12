@@ -1,0 +1,31 @@
+# Copy this file and replace image_dir with your training image directory.
+# Each image should have a caption with the same filename and a .txt extension.
+# See docs/anima_train_network.md and docs/config_README-en.md.
+[general]
+caption_extension = ".txt"
+
+# Keep captions deterministic when caching text encoder outputs.
+shuffle_caption = false
+caption_dropout_rate = 0.0
+caption_tag_dropout_rate = 0.0
+
+# Keep images deterministic when caching VAE latents.
+color_aug = false
+random_crop = false
+# Leave flipping off for characters with asymmetric details.
+flip_aug = false
+
+[[datasets]]
+# A modest starting resolution for checking memory use; tune for real training.
+# Buckets preserve aspect ratio with approximately this pixel area.
+resolution = 512
+batch_size = 1
+enable_bucket = true
+bucket_reso_steps = 64
+# Avoid enlarging small source images. Bucket min/max are ignored in this mode.
+bucket_no_upscale = true
+
+[[datasets.subsets]]
+image_dir = "/path/to/training/images"
+# Keep 1 when controlling training duration with --max_train_steps.
+num_repeats = 1

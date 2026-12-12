@@ -505,11 +505,7 @@ def sample_images(
 
     # Save RNG state
     rng_state = torch.get_rng_state()
-    cuda_rng_state = None
-    try:
-        cuda_rng_state = torch.cuda.get_rng_state() if torch.cuda.is_available() else None
-    except Exception:
-        pass
+    device_rng_state = device_utils.get_device_rng_state(accelerator.device)
 
     def _run_one(prompt_dict):
         dit.prepare_block_swap_before_forward()
@@ -552,8 +548,7 @@ def sample_images(
 
     # Restore RNG state
     torch.set_rng_state(rng_state)
-    if cuda_rng_state is not None:
-        torch.cuda.set_rng_state(cuda_rng_state)
+    device_utils.set_device_rng_state(accelerator.device, device_rng_state)
 
     dit.switch_block_swap_for_training()
     clean_memory_on_device(accelerator.device)
@@ -670,10 +665,18 @@ def _sample_image_inference(
                 neg_crossattn_emb = neg_pe
 
     # Generate sample
+    if not torch.isfinite(crossattn_emb).all() or (
+        neg_crossattn_emb is not None and not torch.isfinite(neg_crossattn_emb).all()
+    ):
+        logger.error("Skipping sample: non-finite positive or negative prompt conditioning. Check text encoder / LLM adapter.")
+        return
     clean_memory_on_device(accelerator.device)
     latents = do_sample(
         height, width, seed, dit, crossattn_emb, sample_steps, dit.dtype, accelerator.device, scale, flow_shift, neg_crossattn_emb
     )
+    if not torch.isfinite(latents).all():
+        logger.error("Skipping sample: non-finite denoised latents. Check diffusion model / guidance.")
+        return
 
     # Decode latents
     gc.collect()
@@ -686,6 +689,9 @@ def _sample_image_inference(
     clean_memory_on_device(accelerator.device)
 
     # Convert to image
+    if not torch.isfinite(decoded).all():
+        logger.error("Skipping sample: non-finite decoded pixels. Check VAE precision / decoder.")
+        return
     image = decoded.float()
     image = torch.clamp((image + 1.0) / 2.0, min=0.0, max=1.0)[0]
     # Remove temporal dim if present
