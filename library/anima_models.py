@@ -1,6 +1,7 @@
 # Anima Model Architecture
 # Original code: NVIDIA CORPORATION & AFFILIATES, licensed under Apache-2.0
 
+import contextlib
 import math
 from typing import Any, Optional, Tuple, Union
 
@@ -606,6 +607,17 @@ class PatchEmbed(nn.Module):
 
 
 # Final Layer
+def _adaln_autocast(device_type: str, use_fp32: bool):
+    """Context for the AdaLN modulation layers: float32 autocast when ``use_fp32`` (fp16), otherwise no change.
+
+    ``torch.autocast(..., enabled=False)`` must not be used for the latter: it turns off the autocast of the caller, and
+    the layers then run with the dtypes as they are. A LoRA on the modulation layers (float32 weights, bf16 input) fails.
+    """
+    if use_fp32:
+        return torch.autocast(device_type=device_type, dtype=torch.float32)
+    return contextlib.nullcontext()
+
+
 class FinalLayer(nn.Module):
     """Final layer with AdaLN modulation + unpatchify."""
 
@@ -657,7 +669,7 @@ class FinalLayer(nn.Module):
         use_fp32: bool = False,
     ):
         # Compute AdaLN modulation parameters (in float32 when fp16 to avoid overflow in Linear layers)
-        with torch.autocast(device_type=x_B_T_H_W_D.device.type, dtype=torch.float32, enabled=use_fp32):
+        with _adaln_autocast(x_B_T_H_W_D.device.type, use_fp32):
             if self.use_adaln_lora:
                 assert adaln_lora_B_T_3D is not None
                 shift_B_T_D, scale_B_T_D = (
@@ -792,7 +804,7 @@ class Block(nn.Module):
             x_B_T_H_W_D = x_B_T_H_W_D + extra_per_block_pos_emb
 
         # Compute AdaLN modulation parameters (in float32 when fp16 to avoid overflow in Linear layers)
-        with torch.autocast(device_type=x_B_T_H_W_D.device.type, dtype=torch.float32, enabled=use_fp32):
+        with _adaln_autocast(x_B_T_H_W_D.device.type, use_fp32):
             if self.use_adaln_lora:
                 shift_self_attn_B_T_D, scale_self_attn_B_T_D, gate_self_attn_B_T_D = (
                     self.adaln_modulation_self_attn(emb_B_T_D) + adaln_lora_B_T_3D
@@ -1077,9 +1089,25 @@ class Anima(nn.Module):
         self.final_layer.init_weights()
         self.t_embedding_norm.reset_parameters()
 
-    def enable_gradient_checkpointing(self, cpu_offload: bool = False, unsloth_offload: bool = False):
-        for block in self.blocks:
-            block.enable_gradient_checkpointing(cpu_offload=cpu_offload, unsloth_offload=unsloth_offload)
+    def enable_gradient_checkpointing(self, cpu_offload: bool = False, unsloth_offload: bool = False, skip_blocks: int = 0):
+        """Enable gradient checkpointing on the transformer blocks.
+
+        skip_blocks: the last `skip_blocks` blocks keep their activations instead of recomputing them in the backward pass
+        (partial gradient checkpointing). The blocks near the output are skipped because their activations are freed
+        first in the backward pass.
+        """
+        if not 0 <= skip_blocks <= self.num_blocks:
+            raise ValueError(f"skip_blocks must be between 0 and {self.num_blocks} (the number of blocks), got {skip_blocks}")
+        num_checkpointed = self.num_blocks - skip_blocks
+        for i, block in enumerate(self.blocks):
+            if i < num_checkpointed:
+                block.enable_gradient_checkpointing(cpu_offload=cpu_offload, unsloth_offload=unsloth_offload)
+            else:
+                block.disable_gradient_checkpointing()
+        logger.info(
+            f"Anima: Gradient checkpointing enabled. cpu_offload: {cpu_offload}, unsloth_offload: {unsloth_offload},"
+            f" checkpointed blocks: {num_checkpointed}/{self.num_blocks}"
+        )
 
     def disable_gradient_checkpointing(self):
         for block in self.blocks:
