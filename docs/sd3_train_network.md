@@ -84,7 +84,7 @@ accelerate launch --num_cpu_threads_per_process 1 sd3_train_network.py \
   --output_dir="<output directory for training results>" \
   --output_name="my_sd3_lora" \
   --save_model_as=safetensors \
-  --network_module=networks.lora \
+  --network_module=networks.lora_sd3 \
   --network_dim=16 \
   --network_alpha=1 \
   --learning_rate=1e-4 \
@@ -118,7 +118,7 @@ accelerate launch --num_cpu_threads_per_process 1 sd3_train_network.py
  --output_dir="<output directory for training results>"
  --output_name="my_sd3_lora"
  --save_model_as=safetensors
- --network_module=networks.lora
+ --network_module=networks.lora_sd3
  --network_dim=16
  --network_alpha=1
  --learning_rate=1e-4
