@@ -123,7 +123,7 @@ def main(args):
 
     # 読み込みの高速化のためにDataLoaderを使うオプション
     if args.max_data_loader_n_workers is not None:
-        dataset = ImageLoadingDataset(image_paths)
+        dataset = ImageLoadingDataset(image_paths, alpha_mask=bool(args.alpha_mask))
         data = torch.utils.data.DataLoader(
             dataset,
             batch_size=1,
@@ -146,8 +146,7 @@ def main(args):
         else:
             try:
                 image = Image.open(image_path)
-                if image.mode != "RGB":
-                    image = image.convert("RGB")
+                image = image.convert("RGBA" if args.alpha_mask else "RGB")
             except Exception as e:
                 logger.error(f"Could not load image path / 画像を読み込めません: {image_path}, error: {e}")
                 continue
@@ -181,8 +180,7 @@ def main(args):
         # 既に存在するファイルがあればshape等を確認して同じならskipする
         npz_file_name = get_npz_filename(args.train_data_dir, image_key, args.full_path, args.recursive)
         if args.skip_existing:
-            # this script does not write alpha_mask to npz, so pass False
-            if caching.is_disk_cached_latents_is_expected(reso, npz_file_name, args.flip_aug, False):
+            if caching.is_disk_cached_latents_is_expected(reso, npz_file_name, args.flip_aug, bool(args.alpha_mask)):
                 continue
 
         # バッチへ追加
