@@ -385,10 +385,9 @@ class AnimaNetworkTrainer(train_network.NetworkTrainer):
 
             # Apply caption dropout to cached outputs
             text_encoder_outputs_list = anima_text_encoding_strategy.drop_cached_text_encoder_outputs(
-                *text_encoder_outputs_list, caption_dropout_rates=caption_dropout_rates
+                *text_encoder_outputs_list, caption_dropout_rates=caption_dropout_rates if is_train else None
             )
-            # Add the caption dropout rates back to the list for validation dataset (which is re-used batch items)
-            batch["text_encoder_outputs_list"] = text_encoder_outputs_list + [caption_dropout_rates]
+            batch = {**batch, "text_encoder_outputs_list": text_encoder_outputs_list + [caption_dropout_rates]}
 
         return super().process_batch(
             batch,
