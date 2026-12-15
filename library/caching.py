@@ -156,7 +156,7 @@ def cache_batch_latents(
                 alpha_mask = alpha_mask.astype(np.float32) / 255.0
                 alpha_mask = torch.FloatTensor(alpha_mask)  # [H,W]
             else:
-                alpha_mask = torch.ones_like(image[:, :, 0], dtype=torch.float32)  # [H,W]
+                alpha_mask = torch.ones(image.shape[:2], dtype=torch.float32)  # [H,W]
         else:
             alpha_mask = None
         alpha_masks.append(alpha_mask)
@@ -184,15 +184,16 @@ def cache_batch_latents(
             raise RuntimeError(f"NaN detected in latents: {info.absolute_path}")
 
         if cache_to_disk:
-            # save_latents_to_disk(
-            #     info.latents_npz,
-            #     latent,
-            #     info.latents_original_size,
-            #     info.latents_crop_ltrb,
-            #     flipped_latent,
-            #     alpha_mask,
-            # )
-            pass
+            arrays = {
+                "latents": latent.float().numpy(),
+                "original_size": np.asarray(info.latents_original_size),
+                "crop_ltrb": np.asarray(info.latents_crop_ltrb),
+            }
+            if flipped_latent is not None:
+                arrays["latents_flipped"] = flipped_latent.float().numpy()
+            if alpha_mask is not None:
+                arrays["alpha_mask"] = alpha_mask.numpy()
+            np.savez(info.latents_npz, **arrays)
         else:
             info.latents = latent
             if flip_aug:
