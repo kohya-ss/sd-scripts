@@ -527,9 +527,12 @@ def generate_dataset_group_by_blueprint(dataset_group_blueprint: DatasetGroupBlu
             dataset_klass = FineTuningDataset
 
         subsets = [subset_klass(**asdict(subset_blueprint.params)) for subset_blueprint in dataset_blueprint.subsets]
-        for subset in subsets:
-            subset.caption_dropout_rate = 0.0
         dataset = dataset_klass(subsets=subsets, **asdict(dataset_blueprint.params), **extra_dataset_params)
+        # ImageInfo keeps the training rate for disk caches shared across validation splits.
+        # Disable dropout only on the subsets used to process validation captions.
+        caption_dataset = dataset.dreambooth_dataset_delegate if isinstance(dataset, ControlNetDataset) else dataset
+        for subset in caption_dataset.subsets:
+            subset.caption_dropout_rate = 0.0
         val_datasets.append(dataset)
 
     def print_info(_datasets, dataset_type: str):

@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 import torch
 from PIL import Image
@@ -12,7 +14,7 @@ from library.config_util import (
 )
 
 
-def test_validation_split_keeps_captions(tmp_path):
+def make_blueprint(tmp_path):
     caption = "a bird, on a branch"
     for i in range(4):
         Image.new("RGB", (64, 64)).save(tmp_path / f"{i}.png")
@@ -25,14 +27,53 @@ def test_validation_split_keeps_captions(tmp_path):
         params=DreamBoothDatasetParams(resolution=(64, 64), validation_split=0.5, validation_seed=42),
         subsets=[SubsetBlueprint(params)],
     )
-    train, val = generate_dataset_group_by_blueprint(DatasetGroupBlueprint([blueprint]))
+    return DatasetGroupBlueprint([blueprint])
 
-    for dataset, expected, rate in ((train.datasets[0], "", 1.0), (val.datasets[0], caption, 0.0)):
+
+def test_validation_split_keeps_captions(tmp_path):
+    train, val = generate_dataset_group_by_blueprint(make_blueprint(tmp_path))
+
+    for dataset, expected, rate in ((train.datasets[0], "", 1.0), (val.datasets[0], "a bird, on a branch", 0.0)):
         assert len(dataset.image_data) == 2
         subset = dataset.subsets[0]
+        assert subset.caption_dropout_rate == rate
         for image in dataset.image_data.values():
             assert dataset.process_caption(subset, image.caption) == expected
-            assert image.caption_dropout_rate == rate
+
+
+@pytest.mark.parametrize("model", ["anima", "moss"])
+def test_validation_cache_reused_for_training(tmp_path, monkeypatch, model):
+    from library.strategy_base import TextEncoderOutputsCachingStrategy, TextEncodingStrategy, TokenizeStrategy
+
+    if model == "anima":
+        from library.strategy_anima import AnimaTextEncoderOutputsCachingStrategy as Cache
+    else:
+        from library.strategy_moss_image import MossImageTextEncoderOutputsCachingStrategy as Cache
+
+    def encode_tokens(tokenizer, models, captions):
+        count = len(captions) if isinstance(captions, list) else 1
+        embeds = torch.ones(count, 2, 3)
+        mask = torch.ones(count, 2, dtype=torch.long)
+        return (embeds, mask, mask, mask) if model == "anima" else (embeds, mask)
+
+    cache = Cache(cache_to_disk=True, batch_size=2, skip_disk_cache_validity_check=False)
+    monkeypatch.setattr(TokenizeStrategy, "_strategy", SimpleNamespace(tokenize=lambda captions: captions))
+    monkeypatch.setattr(TextEncodingStrategy, "_strategy", SimpleNamespace(encode_tokens=encode_tokens))
+    monkeypatch.setattr(TextEncoderOutputsCachingStrategy, "_strategy", cache)
+    accelerator = SimpleNamespace(num_processes=1, process_index=0)
+    blueprint = make_blueprint(tmp_path)
+    train, val = generate_dataset_group_by_blueprint(blueprint)
+    for dataset in (train.datasets[0], val.datasets[0]):
+        dataset.new_cache_text_encoder_outputs([], accelerator)
+
+    # Removing the split puts every former validation image back into training.
+    blueprint.datasets[0].params.validation_split = 0.0
+    train, _ = generate_dataset_group_by_blueprint(blueprint)
+    monkeypatch.setattr(TokenizeStrategy.get_strategy(), "tokenize", lambda captions: pytest.fail("expected a cache hit"))
+    train.datasets[0].new_cache_text_encoder_outputs([], accelerator)
+    for key in val.image_data:
+        outputs = cache.load_outputs_npz(train.image_data[key].text_encoder_outputs_npz)
+        assert outputs[-1].item() == 1.0
 
 
 @pytest.mark.parametrize("model", ["anima", "moss"])
