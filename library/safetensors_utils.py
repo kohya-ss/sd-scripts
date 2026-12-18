@@ -332,10 +332,11 @@ def get_split_weight_filenames(file_path: str) -> Optional[list[str]]:
     match = re.match(r"^(.*?)(\d+)-of-(\d+)\.safetensors$", basename)
     if match:
         prefix = basename[: match.start(2)]
-        count = int(match.group(3))
+        index_width = len(match.group(2))
+        count = match.group(3)
         filenames = []
-        for i in range(count):
-            filename = f"{prefix}{i + 1:05d}-of-{count:05d}.safetensors"
+        for i in range(1, int(count) + 1):
+            filename = f"{prefix}{i:0{index_width}d}-of-{count}.safetensors"
             filepath = os.path.join(os.path.dirname(file_path), filename)
             if os.path.exists(filepath):
                 filenames.append(filepath)

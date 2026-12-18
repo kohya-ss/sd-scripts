@@ -1,9 +1,21 @@
 """Tests for library/safetensors_utils.py (TensorWeightAdapter hooks)."""
 
+import pytest
 import torch
 from safetensors.torch import save_file
 
-from library.safetensors_utils import MemoryEfficientSafeOpen, TensorWeightAdapter, WeightTransformHooks
+from library.safetensors_utils import MemoryEfficientSafeOpen, TensorWeightAdapter, WeightTransformHooks, load_split_weights
+
+
+@pytest.mark.parametrize("width", [1, 2, 5])
+def test_load_split_weights_preserves_shard_number_width(tmp_path, width):
+    first = tmp_path / f"model-{1:0{width}d}-of-{2:0{width}d}.safetensors"
+    second = tmp_path / f"model-{2:0{width}d}-of-{2:0{width}d}.safetensors"
+    save_file({"first": torch.ones(1)}, str(first))
+    save_file({"second": torch.zeros(1)}, str(second))
+
+    weights = load_split_weights(str(second))
+    assert set(weights) == {"first", "second"}
 
 
 def _split_rows(key, tensor):
