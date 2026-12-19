@@ -5,7 +5,7 @@ from typing import Dict, List, Optional, Union
 import torch
 from safetensors.torch import load_file, save_file
 from accelerate.utils import set_module_tensor_to_device  # kept for potential future use
-from accelerate import init_empty_weights
+from accelerate import Accelerator, init_empty_weights
 
 from library.fp8_optimization_utils import apply_fp8_monkey_patch
 from library.lora_utils import load_safetensors_with_lora_and_fp8
@@ -299,6 +299,11 @@ def load_t5_tokenizer(t5_tokenizer_path: Optional[str] = None):
         "Expected configs/t5_old/ with spiece.model and tokenizer.json. "
         "You can download these from the google/t5-v1_1-xxl HuggingFace repository."
     )
+
+
+def unwrap_anima_model_for_save(accelerator: Accelerator, dit: torch.nn.Module) -> torch.nn.Module:
+    # Keeping the compile wrapper would save net._orig_mod.blocks.* instead of net.blocks.*.
+    return accelerator.unwrap_model(dit, keep_torch_compile=False)
 
 
 def save_anima_model(

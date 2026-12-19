@@ -646,7 +646,7 @@ def train(args):
                             epoch,
                             num_train_epochs,
                             global_step,
-                            accelerator.unwrap_model(dit) if train_dit else None,
+                            anima_utils.unwrap_anima_model_for_save(accelerator, dit) if train_dit else None,
                         )
                 optimizer_train_fn()
 
@@ -686,7 +686,7 @@ def train(args):
                     epoch,
                     num_train_epochs,
                     global_step,
-                    accelerator.unwrap_model(dit) if train_dit else None,
+                    anima_utils.unwrap_anima_model_for_save(accelerator, dit) if train_dit else None,
                 )
 
         anima_train_utils.sample_images(
@@ -704,7 +704,7 @@ def train(args):
 
     # End training
     is_main_process = accelerator.is_main_process
-    dit = accelerator.unwrap_model(dit)
+    dit = anima_utils.unwrap_anima_model_for_save(accelerator, dit)
 
     accelerator.end_training()
     optimizer_eval_fn()
