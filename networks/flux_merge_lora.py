@@ -464,6 +464,12 @@ def merge_lora_models(models, ratios, merge_dtype, concat=False, shuffle=False):
         alphas = {}  # alpha for current model
         dims = {}  # dims for current model
         for key in lora_sd.keys():
+            if key.endswith((".lora_A.weight", ".lora_B.weight")):
+                raise ValueError(
+                    f"Cannot merge PEFT-format LoRA '{model}' directly with other LoRAs. "
+                    "To produce a merged LoRA, convert the input to sd-scripts format first. "
+                    "Using --flux_model with --diffusers produces a full model instead."
+                )
             if "alpha" in key:
                 lora_module_name = key[: key.rfind(".alpha")]
                 alpha = float(lora_sd[key].detach().numpy())
@@ -574,7 +580,7 @@ def merge(args):
         args.save_to or args.clip_l_save_to or args.t5xxl_save_to
     ), "save_to or clip_l_save_to or t5xxl_save_to must be specified / save_toまたはclip_l_save_toまたはt5xxl_save_toを指定してください"
     dest_dir = os.path.dirname(args.save_to or args.clip_l_save_to or args.t5xxl_save_to)
-    if not os.path.exists(dest_dir):
+    if dest_dir and not os.path.exists(dest_dir):
         logger.info(f"creating directory: {dest_dir}")
         os.makedirs(dest_dir)
 
