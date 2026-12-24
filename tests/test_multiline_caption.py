@@ -328,3 +328,12 @@ def test_line_to_prompt_dict_without_escape_is_unchanged():
     d = line_to_prompt_dict("hello world --n bad")
     assert d["prompt"] == "hello world"
     assert d["negative_prompt"] == "bad"
+
+
+def test_line_to_prompt_dict_does_not_parse_prompt_as_option():
+    # the prompt text itself can start like an option (`i ...`, `n ...`, `w 512` etc.)
+    d = line_to_prompt_dict("i am walking in the rain --w 512")
+    assert d == {"prompt": "i am walking in the rain", "width": 512}
+
+    d = line_to_prompt_dict("N gauge model train on a table --n blurry")
+    assert d == {"prompt": "N gauge model train on a table", "negative_prompt": "blurry"}

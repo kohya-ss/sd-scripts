@@ -157,7 +157,7 @@ def line_to_prompt_dict(line: str) -> dict:
     prompt_dict = {}
     prompt_dict["prompt"] = prompt_args[0]
 
-    for parg in prompt_args:
+    for parg in prompt_args[1:]:
         try:
             m = re.match(r"w (\d+)", parg, re.IGNORECASE)
             if m:
