@@ -85,7 +85,7 @@ def get_huber_threshold_if_needed(args, timesteps: torch.Tensor, noise_scheduler
             raise NotImplementedError("Huber schedule 'snr' is not supported with the current model.")
         alphas_cumprod = torch.index_select(noise_scheduler.alphas_cumprod, 0, timesteps.cpu())
         sigmas = ((1.0 - alphas_cumprod) / alphas_cumprod) ** 0.5
-        result = (1 - args.huber_c) / (1 + sigmas) ** 2 + args.huber_c
+        result = ((1 - args.huber_c) / (1 + sigmas) ** 2 + args.huber_c) * args.huber_scale
         result = result.to(timesteps.device)
     elif args.huber_schedule == "constant":
         result = torch.full((b_size,), args.huber_c * args.huber_scale, device=timesteps.device)
