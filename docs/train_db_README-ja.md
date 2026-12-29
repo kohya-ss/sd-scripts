@@ -129,7 +129,7 @@ v2.xモデルでWebUIで画像生成する場合、モデルの仕様が記述�
 
 ![image](https://user-images.githubusercontent.com/52813779/210776915-061d79c3-6582-42c2-8884-8b91d2f07313.png)
 
-各yamlファイルは[Stability AIのSD2.0のリポジトリ](https://github.com/Stability-AI/stablediffusion/tree/main/configs/stable-diffusion)にあります。
+各yamlファイルは[Stability AIのSD2.0のリポジトリ](https://github.com/CompVis/stable-diffusion/tree/main/configs/stable-diffusion)にあります。
 
 # DreamBooth特有のその他の主なオプション
 
