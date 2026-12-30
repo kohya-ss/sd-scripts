@@ -486,6 +486,14 @@ class NetworkTrainer:
     def is_text_encoder_not_needed_for_training(self, args):
         return False  # use for sample images
 
+    def prepare_text_encoders_grad_ckpt(self, args, text_encoders):
+        for i, (t_enc, flag) in enumerate(zip(text_encoders, self.get_text_encoders_train_flags(args, text_encoders))):
+            t_enc.train(flag)  # a frozen text encoder stays in eval mode, because T5 has dropout
+
+            # set top parameter requires_grad = True for gradient checkpointing works
+            if flag:
+                self.prepare_text_encoder_grad_ckpt_workaround(i, t_enc)
+
     def prepare_text_encoder_grad_ckpt_workaround(self, index, text_encoder):
         # set top parameter requires_grad = True for gradient checkpointing works
         text_encoder.text_model.embeddings.requires_grad_(True)
@@ -1430,12 +1438,7 @@ class NetworkTrainer:
         if args.gradient_checkpointing:
             # according to TI example in Diffusers, train is required
             unet.train()
-            for i, (t_enc, frag) in enumerate(zip(text_encoders, self.get_text_encoders_train_flags(args, text_encoders))):
-                t_enc.train()
-
-                # set top parameter requires_grad = True for gradient checkpointing works
-                if frag:
-                    self.prepare_text_encoder_grad_ckpt_workaround(i, t_enc)
+            self.prepare_text_encoders_grad_ckpt(args, text_encoders)
 
         else:
             unet.eval()
