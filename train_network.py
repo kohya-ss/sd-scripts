@@ -1824,7 +1824,7 @@ class NetworkTrainer:
 
         for epoch in range(epoch_to_start, num_train_epochs):
             accelerator.print(f"\nepoch {epoch+1}/{num_train_epochs}\n")
-            current_epoch.value = epoch + 1
+            collator.set_epoch(epoch + 1)
             run_controller.on_epoch_start(epoch=epoch + 1)
 
             self._metadata["ss_epoch"] = str(epoch + 1)

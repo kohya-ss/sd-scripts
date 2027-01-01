@@ -334,7 +334,7 @@ def train(args):
     loss_recorder = logging_util.LossRecorder()
     for epoch in range(num_train_epochs):
         accelerator.print(f"\nepoch {epoch+1}/{num_train_epochs}")
-        current_epoch.value = epoch + 1
+        collator.set_epoch(epoch + 1)
 
         # 指定したステップ数までText Encoderを学習する：epoch最初の状態
         unet.train()

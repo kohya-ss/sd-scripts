@@ -492,7 +492,7 @@ def train(args):
     epoch = 0
     for epoch in range(num_train_epochs):
         accelerator.print(f"\nepoch {epoch+1}/{num_train_epochs}")
-        current_epoch.value = epoch + 1
+        collator.set_epoch(epoch + 1)
 
         for m in training_models:
             m.train()
