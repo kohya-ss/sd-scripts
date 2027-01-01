@@ -449,7 +449,7 @@ def train(args):
     for epoch in range(num_train_epochs):
         if is_main_process:
             accelerator.print(f"\nepoch {epoch+1}/{num_train_epochs}")
-        current_epoch.value = epoch + 1
+        collator.set_epoch(epoch + 1)
 
         for step, batch in enumerate(train_dataloader):
             current_step.value = global_step

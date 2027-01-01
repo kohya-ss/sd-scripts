@@ -1751,6 +1751,12 @@ class collator_class:
         self.current_step = step
         self.dataset = dataset  # not used if worker_info is not None, in case of multiprocessing
 
+    def set_epoch(self, epoch: int):
+        self.current_epoch.value = epoch
+        # With no workers, shuffle before the first fetch. Collation happens after __getitem__.
+        if self.dataset is not None:
+            self.dataset.set_current_epoch(epoch)
+
     def __call__(self, examples):
         worker_info = torch.utils.data.get_worker_info()
         # worker_info is None in the main process
